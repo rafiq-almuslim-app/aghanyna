@@ -294,12 +294,19 @@ function setAudioSrc(u) {
       ${body || '<div class="empty">مفيش محطات بالفلتر ده.</div>'}`;
   }
 
-  function sectionView(sid) {
+  function sectionView(sid, tab) {
     const s = SECTIONS.find((x) => x.id === sid);
     if (!s) return `<div class="empty">القسم مش موجود.</div>`;
     if (sid === 'radio') return radioView(s);
+    const set = new Set(s.artists);
+    const scl = SCI.filter((x) => set.has(x[2]) || (x[3] && x[3].some((e) => set.has(e))));
+    const tabs = scl.length ? `<div class="chips"><a class="chip${tab === 'sc' ? '' : ' on'}" style="text-decoration:none" href="#/s/${sid}">المطربين (${s.artists.length})</a><a class="chip${tab === 'sc' ? ' on' : ''}" style="text-decoration:none" href="#/s/${sid}?t=sc">☁ ساوند كلاود (${scl.length})</a></div>` : '';
+    if (tab === 'sc' && scl.length) {
+      return `<div class="h-row"><h2>${s.name}</h2><span class="more">ساوند كلاود</span></div>${tabs}
+      <div class="songs">${scl.slice(0, 400).map(scRow).join('')}</div>${scl.length > 400 ? `<div class="meta" style="padding:12px 16px">أول 400 من ${scl.length}. ادخل على المطرب أو دوّر باسمه لباقي الأغاني.</div>` : ''}`;
+    }
     return `
-      <div class="h-row"><h2>${s.name}</h2><span class="more">${s.artists.length} ${s.unit || 'مطرب'}</span></div>
+      <div class="h-row"><h2>${s.name}</h2><span class="more">${s.artists.length} ${s.unit || 'مطرب'}</span></div>${tabs}
       <div class="agrid">${s.artists.map((id) => circle(id)).join('')}</div>`;
   }
 
@@ -368,7 +375,7 @@ function setAudioSrc(u) {
     const [path, qs] = h.split('?');
     const parts = path.split('/');
     let html = '';
-    if (parts[0] === 's') html = sectionView(parts[1]);
+    if (parts[0] === 's') html = sectionView(parts[1], new URLSearchParams(qs || '').get('t'));
     else if (parts[0] === 'a') html = artistView(parts[1]);
     else if (parts[0] === 'library') html = libraryView();
     else if (parts[0] === 'device') html = deviceView();
