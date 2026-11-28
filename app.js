@@ -113,6 +113,7 @@ function setAudioSrc(u) {
     for (const x of SCI) { const hay = norm(x[0] + ' ' + (A[x[2]] ? A[x[2]].name : '') + ' ' + (x[3] || []).map((e) => (A[e] ? A[e].name : '')).join(' ')); if (words.every((w) => hay.includes(w))) { out.push(x); if (out.length >= 80) break; } }
     return out;
   }
+  const SCN = {}; SCI.forEach((x) => { SCN[x[2]] = (SCN[x[2]] || 0) + 1; (x[3] || []).forEach((e) => { SCN[e] = (SCN[e] || 0) + 1; }); });
   function scOfArtist(aid) { return SCI.filter((x) => x[2] === aid || (x[3] && x[3].includes(aid))).slice(0, aid === 'dj-mixes' ? 400 : 200); }
   // ---- paste any SoundCloud link ----
   const SCH = { get: () => { try { return JSON.parse(localStorage.getItem('agn_sc') || '[]'); } catch (e) { return []; } }, set: (v) => localStorage.setItem('agn_sc', JSON.stringify(v.slice(0, 100))) };
@@ -271,7 +272,8 @@ function setAudioSrc(u) {
   function circle(id) {
     const a = A[id];
     const img = a.photo ? `<img loading="lazy" src="${a.photo}" alt="${a.name}">` : `<div class="ph" style="display:grid;place-items:center;font-size:34px;font-weight:700;color:#20120f;background:linear-gradient(135deg,var(--accent),var(--accent2))">${(a.name || '?').trim().charAt(0)}</div>`;
-    return `<a class="acircle" href="#/a/${id}">${img}<span>${a.name}</span></a>`;
+    const n = SCN[id] || 0;
+    return `<a class="acircle" href="#/a/${id}">${img}${n ? `<i class="scb">☁ ${n}</i>` : ''}<span>${a.name}</span></a>`;
   }
 
   const RAD = { type: '', cc: '' };
@@ -310,21 +312,29 @@ function setAudioSrc(u) {
       <div class="agrid">${s.artists.map((id) => circle(id)).join('')}</div>`;
   }
 
-  function artistView(aid) {
+  function artistView(aid, tab) {
     const a = A[aid];
     if (!a) return `<div class="empty">المطرب مش موجود.</div>`;
     const songs = (a.songs || []).map((_, i) => songRow(aid, i)).join('');
+    const scr = scOfArtist(aid);
+    const hasYt = (a.songs || []).length > 0 && !a.sc;
+    const showSc = scr.length && (tab === 'sc' || !hasYt);
+    const tabs = scr.length ? `<div class="chips" style="padding:8px 16px">${hasYt ? `<a class="chip${showSc ? '' : ' on'}" style="text-decoration:none" href="#/a/${aid}">الأغاني (${a.songs.length})</a>` : ''}<a class="chip${showSc ? ' on' : ''}" style="text-decoration:none" href="#/a/${aid}?t=sc">☁ ساوند كلاود (${scr.length})</a></div>` : '';
+    if (tab === 'sc' && hasYt) {
+      return `<div class="artist-hero">${a.photo ? `<img src="${a.photo}" alt="${a.name}">` : '<div class="ph"></div>'}<div><h1>${a.name}</h1><div class="meta">${scr.length} أغنية على ساوند كلاود</div></div></div>${tabs}<div class="songs">${scr.map(scRow).join('')}</div>`;
+    }
     return `
       <div class="artist-hero">
         ${a.photo ? `<img src="${a.photo}" alt="${a.name}">` : '<div class="ph"></div>'}
         <div><h1>${a.name}</h1><div class="meta">${a.sc ? 'SoundCloud' : (a.songs || []).length + ' أغنية'}</div></div>
       </div>
+      ${tabs}
       ${a.sc ? `<div class="actions"><button class="btn btn-primary" data-sc="${aid}">▶ تشغيل على ساوند كلاود</button></div>
       <div class="meta" style="padding:8px 16px;line-height:1.7">التشغيل عن طريق مشغّل SoundCloud الرسمي (بيشتغل في الخلفية). الأغاني ملك أصحابها على <a href="${a.sc}" target="_blank" rel="noopener">SoundCloud</a>، ومش كلها بتتيح التشغيل.</div>` : `<div class="actions">
         <button class="btn btn-primary" data-playall="${aid}">▶ تشغيل الكل</button>
         <button class="btn btn-ghost" data-shuffle="${aid}">⤨ عشوائي</button>
       </div>`}
-      ${(() => { const r = scOfArtist(aid); return r.length ? `<div class="h-row"><h2>على ساوند كلاود</h2><span class="more">${r.length} أغنية</span></div><div class="songs">${r.map(scRow).join('')}</div>` : ''; })()}
+      ${hasYt ? '' : (() => { const r = scOfArtist(aid); return r.length ? `<div class="h-row"><h2>على ساوند كلاود</h2><span class="more">${r.length} أغنية</span></div><div class="songs">${r.map(scRow).join('')}</div>` : ''; })()}
       ${a.sc ? '' : `<div class="songs">${songs || '<div class="empty">مفيش أغاني متاحة.</div>'}</div>`}`;
   }
 
@@ -376,7 +386,7 @@ function setAudioSrc(u) {
     const parts = path.split('/');
     let html = '';
     if (parts[0] === 's') html = sectionView(parts[1], new URLSearchParams(qs || '').get('t'));
-    else if (parts[0] === 'a') html = artistView(parts[1]);
+    else if (parts[0] === 'a') html = artistView(parts[1], new URLSearchParams(qs || '').get('t'));
     else if (parts[0] === 'library') html = libraryView();
     else if (parts[0] === 'device') html = deviceView();
     else if (parts[0] === 'sc') html = scView();
