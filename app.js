@@ -271,7 +271,7 @@ function setAudioSrc(u) {
 
   function circle(id) {
     const a = A[id];
-    const img = a.photo ? `<img loading="lazy" src="${a.photo}" alt="${a.name}">` : `<div class="ph" style="display:grid;place-items:center;font-size:34px;font-weight:700;color:#20120f;background:linear-gradient(135deg,var(--accent),var(--accent2))">${(a.name || '?').trim().charAt(0)}</div>`;
+    const img = a.photo ? `<img loading="lazy" src="${a.photo}" alt="" onerror="this.outerHTML='<div class=&quot;ph&quot; style=&quot;display:grid;place-items:center;font-size:34px;font-weight:700;color:#20120f;background:linear-gradient(135deg,var(--accent),var(--accent2))&quot;>'+(this.dataset.n||'?')+'</div>'" data-n="${(a.name || '?').trim().charAt(0)}">` : `<div class="ph" style="display:grid;place-items:center;font-size:34px;font-weight:700;color:#20120f;background:linear-gradient(135deg,var(--accent),var(--accent2))">${(a.name || '?').trim().charAt(0)}</div>`;
     const n = SCN[id] || 0;
     return `<a class="acircle" href="#/a/${id}">${img}${n ? `<i class="scb">☁ ${n}</i>` : ''}<span>${a.name}</span></a>`;
   }
