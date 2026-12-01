@@ -343,7 +343,7 @@ function setAudioSrc(u) {
     const on = S.current && S.current.vid === s.vid;
     return `<div class="song${on ? ' active' : ''}" data-a="${aid}" data-i="${i}">
       <span class="idx">${on && S.playing ? '♪' : i + 1}</span>
-      <span class="t"><b>${s.title}</b><small>${s.artist}${s.live ? ' · <span class="cc">LIVE</span>' : (s.license ? ' · <span class="cc">CC</span>' : '')}</small></span>
+      <span class="t"><b>${s.title}</b><small>${s.artist}${s.live ? ' · <span class="cc">LIVE</span>' : (s.license ? ' · <span class="cc">CC</span>' : (s.src ? '' : ' · <span class="cc" style="opacity:.75">▶ يوتيوب</span>'))}</small></span>
       <button class="like${isLiked(s.vid) ? ' on' : ''}" data-like="${s.vid}" data-a="${aid}" data-i="${i}" aria-label="مفضلة">${isLiked(s.vid) ? '♥' : '♡'}</button>
     </div>`;
   }
