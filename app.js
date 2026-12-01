@@ -55,36 +55,8 @@ function () {
     set likes(v) { try { localStorage.setItem('agn_likes', JSON.stringify(v)); } catch (e) {} }
   };
   const S = { queue: [], qi: -1, current: null, playing: false, yt: null, ytReady: false, timer: null, dragging: false, mode: 'yt', audio: null };
-
-  // ---- native audio fallback (APK 1.5+): same interface as the <audio> element, plays through Android MediaPlayer ----
-  const NB = (typeof window.AghanynaNative !== 'undefined' && window.AghanynaNative.aAvail) ? window.AghanynaNative : null;
-  const natOn = () => !!NB && localStorage.getItem('agn_native') === '1';
-  const NA = { src: '', paused: true, duration: 0, _t: 0, _h: {}, _started: false,
-    addEventListener(e, f) { (this._h[e] = this._h[e] || []).push(f); },
-    _emit(e) { (this._h[e] || []).forEach((f) => { try { f(); } catch (x) {} }); },
-    get currentTime() { return this._t; },
-    set currentTime(v) { this._t = v; if (this._started && NB) NB.aSeek(Math.round(v * 1000)); },
-    play() { if (!NB) return Promise.reject(); if (!this._started) { this._started = true; NB.aPlay(this.src); } else NB.aResume(); return Promise.resolve(); },
-    pause() { if (NB && this._started) NB.aPause(); this.paused = true; },
-    removeAttribute() { this.src = ''; this._started = false; this.paused = true; if (NB) NB.aStop(); },
-    canPlayType() { return 'maybe'; } };
-  window.__nat = { on(evt, pos, dur, pl) {
-    if (S.audio !== NA) return;
-    NA._t = pos / 1000; if (dur > 0) NA.duration = dur / 1000;
-    if (evt === 'play') { NA.paused = false; NA._emit('play'); }
-    else if (evt === 'pause') { NA.paused = true; NA._emit('pause'); }
-    else if (evt === 'ended') { NA.paused = true; NA._emit('ended'); }
-    else if (evt === 'error') { NA.paused = true; NA._started = false; NA._emit('pause'); }
-  } };
-  function useAudioEl(native) {
-    if (!S.AEL) return;
-    if (native) { try { S.AEL.pause(); } catch (e) {} S.audio = NA; }
-    else { if (S.audio === NA) { NA.removeAttribute(); } S.audio = S.AEL; }
-  }
 function setAudioSrc(u) {
-  useAudioEl(natOn());
   const a = S.audio;
-  if (a === NA) { NA.removeAttribute(); NA.src = u; NA._started = false; NA._t = 0; NA.play(); return; }
   if (S.hls) { try { S.hls.destroy(); } catch (e) {} S.hls = null; }
   const isHls = /\.m3u8(\?|$)/i.test(u);
   if (isHls && !a.canPlayType('application/vnd.apple.mpegurl')) {
@@ -310,7 +282,6 @@ function setAudioSrc(u) {
         <p>مكتبة أغاني عربية: اختار قسم، ادخل على المطرب، وشغّل اللي انت عايزه.</p>
         <div class="stats"><span><b>${songs.toLocaleString('ar-EG')}</b> أغنية</span><span><b>${allIds.length}</b> مطرب</span><span><b>${SECTIONS.length}</b> أقسام</span></div>
       </section>
-      ${NB ? `<a class="devcard" data-natoggle="1"><b>🔊 المشغل الداخلي: ${natOn() ? 'شغال' : 'مقفول'}</b><small>بيشغل الراديو والأغاني الحرة بمشغل أندرويد نفسه (احتياطي للخلفية). اضغط للتبديل</small></a>` : ''}
       <a class="devcard" href="#/sc"><b>☁ ساوند كلاود: الصق أي رابط</b><small>شغّل أي أغنية أو قائمة من SoundCloud في الخلفية</small></a>
       <a class="devcard" href="#/device"><b>📱 جهازي</b><small>شغّل الأغاني المخزنة على موبايلك${LOC.items.length ? ' · ' + LOC.items.length + ' أغنية' : ''}</small></a>
       <div class="h-row"><h2>الأقسام</h2></div>
@@ -650,7 +621,7 @@ function setAudioSrc(u) {
 
   // ---------- events ----------
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-natoggle],[data-a],[data-radtype],[data-radcc],[data-loc],[data-locpick],[data-locf],[data-locall],[data-locshuffle],[data-loclike],[data-locdel],[data-sc],[data-scid],[data-scplay],[data-scfav],[data-scdel],[data-playall],[data-shuffle],[data-playlikes],[data-qjump],[data-liked],[data-unlike],[data-toggle],[data-next],[data-prev],[data-seek],[data-dock],[data-likefull],.pbtn,.p-art');
+    const t = e.target.closest('[data-a],[data-radtype],[data-radcc],[data-loc],[data-locpick],[data-locf],[data-locall],[data-locshuffle],[data-loclike],[data-locdel],[data-sc],[data-scid],[data-scplay],[data-scfav],[data-scdel],[data-playall],[data-shuffle],[data-playlikes],[data-qjump],[data-liked],[data-unlike],[data-toggle],[data-next],[data-prev],[data-seek],[data-dock],[data-likefull],.pbtn,.p-art');
     if (!t) return;
 
     if (t.matches('.p-art')) { openSheet('full'); return; }
@@ -740,7 +711,6 @@ function setAudioSrc(u) {
       if (i >= 0) likes.splice(i, 1); else likes.unshift(likeEntry(s));
       store.likes = likes; paint(); render(); openSheet('full'); return;
     }
-    if (t.dataset.natoggle) { localStorage.setItem('agn_native', natOn() ? '0' : '1'); try { S.audio && S.audio.pause(); } catch (e) {} render(); return; }
     if (t.dataset.a) {
       const aid = t.dataset.a, i = +t.dataset.i;
       const list = (A[aid].songs || []).map((_, k) => songOf(aid, k)).filter(Boolean);
@@ -749,10 +719,8 @@ function setAudioSrc(u) {
     }
   });
 
-  S.AEL = document.getElementById('agn-audio'); S.audio = S.AEL;
-  [NA].forEach((n) => { n.addEventListener('play', () => { S.playing = true; paint(); }); n.addEventListener('pause', () => { S.playing = false; paint(); }); n.addEventListener('ended', () => { next(true); }); });
+  S.audio = document.getElementById('agn-audio');
   if (S.audio) {
-    S.audio.addEventListener('error', () => { if (NB && S.mode === 'audio' && S.current && S.current.src && S.audio === S.AEL && !S.hls) { useAudioEl(true); NA.removeAttribute(); NA.src = S.current.src; NA.play(); } });
     S.audio.addEventListener('play', () => { S.playing = true; paint(); });
     S.audio.addEventListener('pause', () => { S.playing = false; paint(); });
     S.audio.addEventListener('ended', () => { next(true); });
