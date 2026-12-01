@@ -95,9 +95,33 @@ function setAudioSrc(u) {
       const w = window.SC.Widget(fr); SCW.w = w;
       w.bind(window.SC.Widget.Events.PLAY, () => { SCW.playing = true; pauseApp(); nativeSync(); });
       w.bind(window.SC.Widget.Events.PAUSE, () => { SCW.playing = false; nativeSync(); });
+      w.bind(window.SC.Widget.Events.FINISH, () => { SCW.playing = false; scAutoNext(); });
     });
     nativeSync();
   }
+  // auto-next for SoundCloud: next row in the list the user played from, else a related track
+  const SCQ = { ids: [], i: -1, cur: null };
+  const scById = (id) => SCI.find((x) => String(x[1]) === String(id));
+  function scAutoNext() {
+    let x = null;
+    if (SCQ.ids.length && SCQ.i >= 0 && SCQ.i + 1 < SCQ.ids.length) { SCQ.i++; x = scById(SCQ.ids[SCQ.i]); }
+    if (!x && SCQ.cur) {
+      const cur = scById(SCQ.cur);
+      const aid = cur ? cur[2] : null;
+      let pool = aid ? SCI.filter((y) => y[2] === aid && String(y[1]) !== String(SCQ.cur)) : [];
+      if (pool.length < 3 && aid) {
+        const sec = SECTIONS.find((z) => z.artists.includes(aid));
+        if (sec) { const set = new Set(sec.artists); pool = SCI.filter((y) => set.has(y[2]) && String(y[1]) !== String(SCQ.cur)); }
+      }
+      if (!pool.length) pool = SCI;
+      x = pool[Math.floor(Math.random() * pool.length)];
+      SCQ.ids = [x[1]]; SCQ.i = 0;
+    }
+    if (!x) return;
+    SCQ.cur = x[1];
+    scOpenUrl('https://api.soundcloud.com/tracks/' + x[1], x[0]);
+  }
+  window.__agn = { scAutoNext, SCQ, get S() { return S; }, next: (a) => next(a) };
   function scClose() {
     const wrap = $('#scwrap'); const fr = $('#scframe');
     try { if (SCW.w) SCW.w.pause(); } catch (e) {}
@@ -406,7 +430,7 @@ function setAudioSrc(u) {
       events: {
         onReady: () => { S.ytReady = true; },
         onStateChange: (e) => {
-          if (e.data === YT.PlayerState.ENDED) next();
+          if (e.data === YT.PlayerState.ENDED) next(true);
           if (e.data === YT.PlayerState.PLAYING) { S.playing = true; paint(); }
           if (e.data === YT.PlayerState.PAUSED) { S.playing = false; paint(); }
         },
@@ -467,8 +491,19 @@ function setAudioSrc(u) {
     syncDockBtn();
   }
 
-  function next() {
+  function next(auto) {
     if (!S.queue.length) return;
+    if (auto === true && S.qi + 1 >= S.queue.length && S.current && !S.current.live) {
+      // end of the list: move on to another artist from the same section instead of repeating
+      const aid = S.current.aid;
+      const sec = SECTIONS.find((z) => z.artists.includes(aid) && z.id !== 'radio');
+      const cands = sec ? sec.artists.filter((id) => id !== aid && A[id] && (A[id].songs || []).length > 1 && !A[id].sc) : [];
+      if (cands.length) {
+        const nid = cands[Math.floor(Math.random() * cands.length)];
+        const list = A[nid].songs.map((_, k) => songOf(nid, k)).filter(Boolean);
+        S.queue = list; S.qi = Math.floor(Math.random() * list.length); load(); return;
+      }
+    }
     S.qi = (S.qi + 1) % S.queue.length; load();
   }
   function prev() {
@@ -658,7 +693,11 @@ function setAudioSrc(u) {
     if (t.dataset.qjump !== undefined) { S.qi = +t.dataset.qjump; load(); sheet.hidden = true; return; }
     if (t.dataset.seek) { seekBy(+t.dataset.seek); return; }
     if (t.dataset.sc) { scOpen(t.dataset.sc); return; }
-    if (t.dataset.scid) { scOpenUrl('https://api.soundcloud.com/tracks/' + t.dataset.scid, t.dataset.sct); return; }
+    if (t.dataset.scid) {
+      const box = t.closest('.songs'); const ids = box ? [...box.querySelectorAll('[data-scid]')].map((e) => e.dataset.scid) : [t.dataset.scid];
+      SCQ.ids = ids; SCQ.i = ids.indexOf(t.dataset.scid); SCQ.cur = t.dataset.scid;
+      scOpenUrl('https://api.soundcloud.com/tracks/' + t.dataset.scid, t.dataset.sct); return;
+    }
     if (t.dataset.scplay !== undefined) { const x = SCH.get()[+t.dataset.scplay]; if (x) scOpenUrl(x.url, x.title); return; }
     if (t.dataset.scfav !== undefined) { const h = SCH.get(); h[+t.dataset.scfav].fav = !h[+t.dataset.scfav].fav; SCH.set(h); render(); return; }
     if (t.dataset.scdel !== undefined) { const h = SCH.get(); h.splice(+t.dataset.scdel, 1); SCH.set(h); render(); return; }
@@ -684,7 +723,7 @@ function setAudioSrc(u) {
   if (S.audio) {
     S.audio.addEventListener('play', () => { S.playing = true; paint(); });
     S.audio.addEventListener('pause', () => { S.playing = false; paint(); });
-    S.audio.addEventListener('ended', () => { next(); });
+    S.audio.addEventListener('ended', () => { next(true); });
   }
   document.addEventListener('pointerdown', (e) => { if (e.target.closest('.seek')) S.dragging = true; });
   document.addEventListener('input', (e) => {
